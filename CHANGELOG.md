@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.3.0](https://github.com/bcosta19/mcp-gestao-tarefas/compare/v1.2.0...v1.3.0) (2026-12-16)
+
+
+### Features
+
+* **setup:** configura gestao-tarefas no omp ([3690c20](https://github.com/bcosta19/mcp-gestao-tarefas/commit/3690c20d37c783e9fc83165d7ee9e1e7dc5fe3ae))
+
+
+### Bug Fixes
+
+* **setup:** parseArgs preserva valores contendo '=' ([ade064b](https://github.com/bcosta19/mcp-gestao-tarefas/commit/ade064bc60b4633ce65726d8b79c27d21a130402))
+
 ## [1.2.0](https://github.com/bcosta19/mcp-gestao-tarefas/compare/v1.1.0...v1.2.0) (2026-11-10)
 
 
