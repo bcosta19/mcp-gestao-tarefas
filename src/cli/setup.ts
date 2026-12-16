@@ -14,19 +14,24 @@ interface SetupOptions {
   token?: string;
 }
 
-function parseArgs(): SetupOptions {
+export function parseArgs(): SetupOptions {
   const args = process.argv.slice(2);
   const options: SetupOptions = {};
 
   for (const arg of args) {
+    // Valores podem conter '=' (cookie de sessão, senha, query): usar apenas
+    // o primeiro '=' como separador, nunca split('=')[1].
+    const separator = arg.indexOf('=');
+    if (separator < 0) continue;
+    const value = arg.slice(separator + 1);
     if (arg.startsWith('--email=')) {
-      options.email = arg.split('=')[1];
+      options.email = value;
     } else if (arg.startsWith('--password=')) {
-      options.password = arg.split('=')[1];
+      options.password = value;
     } else if (arg.startsWith('--api-url=')) {
-      options.apiUrl = arg.split('=')[1];
+      options.apiUrl = value;
     } else if (arg.startsWith('--token=')) {
-      options.token = arg.split('=')[1];
+      options.token = value;
     }
   }
 

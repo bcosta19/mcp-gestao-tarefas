@@ -12,6 +12,7 @@ import {
   getPiAgentDir,
   injectIntoOmp,
   getOmpAgentDir,
+  parseArgs,
   injectSkills,
 } from '../src/cli/setup.js';
 
@@ -294,6 +295,25 @@ describe('setup CLI - MCP configuration automation', () => {
         expect(server.env.GESTAO_TAREFAS_API_URL).toBe('https://test.gov.br');
         expect(server.env.GESTAO_TAREFAS_API_TOKEN).toBe('tok123');
       });
+    });
+
+    it('should parse option values containing "=" intact', () => {
+      const previousArgv = process.argv;
+      process.argv = [
+        'bun',
+        'src/cli/setup.ts',
+        '--token=XSRF-TOKEN=abc%3D; laravel_session=xyz=',
+        '--password=p=a=s=s',
+        '--api-url=https://x/?a=b',
+      ];
+      try {
+        const options = parseArgs();
+        expect(options.token).toBe('XSRF-TOKEN=abc%3D; laravel_session=xyz=');
+        expect(options.password).toBe('p=a=s=s');
+        expect(options.apiUrl).toBe('https://x/?a=b');
+      } finally {
+        process.argv = previousArgv;
+      }
     });
 
     it('should inject skills into every agent directory using an isolated HOME', () => {
