@@ -213,6 +213,35 @@ pi install npm:pi-mcp-adapter
 }
 ```
 
+### omp
+
+O `bun run setup` grava o servidor no MCP nativo do omp em
+`~/.omp/agent/mcp.json`
+(`~/.omp/profiles/<nome>/agent/mcp.json` com `OMP_PROFILE`; `PI_CONFIG_DIR`
+troca o diretório `.omp`), preservando os demais servidores. A entrada nativa
+tem precedência sobre as configurações que o omp importa de outros clientes,
+como `~/.claude.json`. A skill é descoberta por meio de `~/.claude/skills/`.
+Configuração manual equivalente:
+
+```json
+{
+  "mcpServers": {
+    "gestao-tarefas": {
+      "type": "stdio",
+      "enabled": true,
+      "command": "/caminho/para/mcp-gestao-tarefas/dist/mcp-gestao-tarefas",
+      "args": [],
+      "env": {
+        "GESTAO_TAREFAS_API_URL": "https://seu-servidor-de-gestao.exemplo",
+        "GESTAO_TAREFAS_API_TOKEN": "CONFIGURADO_LOCALMENTE",
+        "OFFLINE_QUEUE_PATH": "~/.gestao-tarefas-mcp/queue.sqlite",
+        "IGNORE_EXTERNAL_PROJECTS": "true"
+      }
+    }
+  }
+}
+```
+
 Após alterar o código, execute `bun run build` e reinicie o cliente MCP.
 
 A visão geral dos componentes e dos fluxos está em

@@ -286,7 +286,8 @@ export function injectIntoStandardJsonMcpClients(
   configPath: string,
   binaryPath: string,
   apiUrl: string,
-  token: string
+  token: string,
+  extraFields: Record<string, unknown> = {}
 ): boolean {
   try {
     const dir = path.dirname(configPath);
@@ -311,6 +312,7 @@ export function injectIntoStandardJsonMcpClients(
     }
 
     configObj.mcpServers['gestao-tarefas'] = {
+      ...extraFields,
       command: binaryPath,
       args: [],
       env: {
@@ -357,6 +359,44 @@ export function injectIntoPi(
 
 export function isPiMcpAdapterInstalled(agentDir: string = getPiAgentDir()): boolean {
   return fs.existsSync(path.join(agentDir, 'npm', 'pi-mcp-adapter'));
+}
+
+/**
+ * Diretório de agente do omp (oh-my-pi): `~/<PI_CONFIG_DIR ou .omp>/agent`,
+ * ou `profiles/<nome>/agent` quando um perfil nomeado está ativo
+ * (`OMP_PROFILE`, com fallback legado `PI_PROFILE`).
+ */
+export function getOmpAgentDir(): string {
+  const configDir = process.env.PI_CONFIG_DIR || '.omp';
+  const root = path.isAbsolute(configDir) ? configDir : path.join(homeDir(), configDir);
+  const profile = (process.env.OMP_PROFILE ?? process.env.PI_PROFILE ?? '').trim();
+  if (profile && profile !== 'default') {
+    return path.join(root, 'profiles', profile, 'agent');
+  }
+  return path.join(root, 'agent');
+}
+
+/**
+ * O omp lê o MCP nativo de `<omp agent dir>/mcp.json`, que tem precedência
+ * sobre as configurações importadas de outros clientes (ex.: ~/.claude.json).
+ */
+export function injectIntoOmp(
+  binaryPath: string,
+  apiUrl: string,
+  token: string,
+  agentDir: string = getOmpAgentDir()
+): boolean {
+  if (!fs.existsSync(agentDir)) {
+    return false;
+  }
+
+  return injectIntoStandardJsonMcpClients(
+    path.join(agentDir, 'mcp.json'),
+    binaryPath,
+    apiUrl,
+    token,
+    { type: 'stdio', enabled: true }
+  );
 }
 
 /**
@@ -512,6 +552,11 @@ export function injectIntoMcpClients(
   // 4. Pi harness (~/.pi/agent/mcp.json via pi-mcp-adapter)
   if (injectIntoPi(binaryPath, apiUrl, token)) {
     updatedFiles.push(path.join(getPiAgentDir(), 'mcp.json'));
+  }
+
+  // 5. omp (~/.omp/agent/mcp.json)
+  if (injectIntoOmp(binaryPath, apiUrl, token)) {
+    updatedFiles.push(path.join(getOmpAgentDir(), 'mcp.json'));
   }
 
   return updatedFiles;

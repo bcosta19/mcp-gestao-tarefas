@@ -10,6 +10,8 @@ import {
   injectIntoPi,
   isPiMcpAdapterInstalled,
   getPiAgentDir,
+  injectIntoOmp,
+  getOmpAgentDir,
   injectSkills,
 } from '../src/cli/setup.js';
 
@@ -214,6 +216,83 @@ describe('setup CLI - MCP configuration automation', () => {
 
         expect(isPiMcpAdapterInstalled(piAgentDir)).toBe(true);
         expect(isPiMcpAdapterInstalled(path.join(tmpDir, 'no-adapter'))).toBe(false);
+      });
+    });
+
+    describe('omp harness', () => {
+      it('should resolve the omp agent dir from PI_CONFIG_DIR and OMP_PROFILE', () => {
+        const keys = ['HOME', 'PI_CONFIG_DIR', 'OMP_PROFILE', 'PI_PROFILE'] as const;
+        const previous = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+        try {
+          process.env.HOME = '/home/u';
+          for (const k of keys.slice(1)) delete process.env[k];
+          expect(getOmpAgentDir()).toBe('/home/u/.omp/agent');
+
+          process.env.OMP_PROFILE = 'default';
+          expect(getOmpAgentDir()).toBe('/home/u/.omp/agent');
+
+          process.env.OMP_PROFILE = 'work';
+          expect(getOmpAgentDir()).toBe('/home/u/.omp/profiles/work/agent');
+
+          // OMP_PROFILE definido (mesmo vazio) tem precedência sobre PI_PROFILE.
+          process.env.OMP_PROFILE = '';
+          process.env.PI_PROFILE = 'legacy';
+          expect(getOmpAgentDir()).toBe('/home/u/.omp/agent');
+
+          delete process.env.OMP_PROFILE;
+          process.env.PI_CONFIG_DIR = '.omp-alt';
+          expect(getOmpAgentDir()).toBe('/home/u/.omp-alt/profiles/legacy/agent');
+
+          // PI_CONFIG_DIR absoluto é usado como está, sem prefixar o HOME.
+          process.env.PI_CONFIG_DIR = '/abs/.omp-x';
+          expect(getOmpAgentDir()).toBe('/abs/.omp-x/profiles/legacy/agent');
+        } finally {
+          for (const [k, v] of Object.entries(previous)) {
+            if (v === undefined) delete process.env[k];
+            else process.env[k] = v;
+          }
+        }
+      });
+
+      it('should not inject when the omp agent dir does not exist', () => {
+        expect(
+          injectIntoOmp('/test/bin', 'https://test.gov.br', 'tok123', path.join(tmpDir, 'missing-omp'))
+        ).toBe(false);
+      });
+
+      it('should replace a stale node entry and preserve other servers', () => {
+        const ompAgentDir = path.join(tmpDir, 'omp-agent');
+        fs.mkdirSync(ompAgentDir, { recursive: true });
+        const mcpFile = path.join(ompAgentDir, 'mcp.json');
+        fs.writeFileSync(
+          mcpFile,
+          JSON.stringify({
+            mcpServers: {
+              'ai-memory': { type: 'http', url: 'http://memory/mcp' },
+              'gestao-tarefas': {
+                type: 'stdio',
+                command: 'node',
+                args: ['/old/dist/index.js'],
+                enabled: false,
+              },
+            },
+          }),
+          'utf8'
+        );
+
+        expect(
+          injectIntoOmp('/test/dist/mcp-gestao-tarefas', 'https://test.gov.br', 'tok123', ompAgentDir)
+        ).toBe(true);
+
+        const content = JSON.parse(fs.readFileSync(mcpFile, 'utf8'));
+        expect(content.mcpServers['ai-memory']).toEqual({ type: 'http', url: 'http://memory/mcp' });
+        const server = content.mcpServers['gestao-tarefas'];
+        expect(server.type).toBe('stdio');
+        expect(server.enabled).toBe(true);
+        expect(server.command).toBe('/test/dist/mcp-gestao-tarefas');
+        expect(server.args).toEqual([]);
+        expect(server.env.GESTAO_TAREFAS_API_URL).toBe('https://test.gov.br');
+        expect(server.env.GESTAO_TAREFAS_API_TOKEN).toBe('tok123');
       });
     });
 
